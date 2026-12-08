@@ -7,7 +7,7 @@ Skill สำหรับ coding agent (Claude Code, Codex, claude.ai, ChatGPT) �
 2. Test + validation — หา safety net ก่อนเขียน
 3. เขียน / refactor ตาม pattern เดิมของ repo
 4. Debug + security — injection, authorization, ข้อมูลรั่ว, secret, **race condition / idempotency**, edge case, regression
-5. Self-review + verify ด้วย output จริง + **security review ก่อน deploy** (`/security-review` ใน Claude Code)
+5. Self-review + verify ด้วย output จริง + **security review ก่อน merge / deploy** (`/security-review` ใน Claude Code)
 6. เอกสาร — เท่าที่ต้องมีจริง
 
 ตัว skill อยู่ที่ [`six-rules/SKILL.md`](six-rules/SKILL.md) ไฟล์เดียวใช้ได้ทั้ง Claude และ Codex
@@ -27,11 +27,11 @@ Skill สำหรับ coding agent (Claude Code, Codex, claude.ai, ChatGPT) �
 
 กันเป็นชั้น ไม่ใช่เลือกอันเดียว:
 
-1. **Update แบบมีเงื่อนไขใน DB — ต้องมีเสมอ** — ด่านสุดท้าย ต่อให้ด่านอื่นหลุดก็ทำซ้ำไม่ได้
+1. **เช็คและเขียนในคำสั่งเดียวที่แหล่งข้อมูลจริง (DB / ledger / service ปลายทาง) — ต้องมีเสมอ** — ด่านสุดท้าย ต่อให้ด่านอื่นหลุดก็ทำซ้ำไม่ได้
 2. **งานหลายขั้นต้องตามเก็บได้** — ถ้าล่มกลางทาง ต้องเหลือร่องรอยว่าค้างขั้นไหน และทำต่อหรือคืนได้โดยไม่เกิดผลซ้ำ
    (เช่น บันทึกรายการก่อนลงมือ แล้วอัปเดตเมื่อเสร็จ + งาน reconcile) ใช้ status / field ที่ระบบมีอยู่ **ไม่ได้บังคับชื่อหรือลำดับสถานะ**
    **ไม่บังคับใช้ transaction** จะใช้หรือไม่ทำตาม repo (transaction มีต้นทุน: ถือ lock นาน, conflict ต้อง retry)
-3. **Lock (เช่น Redis `SET key token NX PX ttl`) — ใช้หรือไม่ก็ได้** — ด่านแรก ถูกและเร็ว แต่หมดอายุตามเวลาและหายได้ตอน failover
+3. **Lock — ใช้หรือไม่ก็ได้** — ด่านแรก ถูกและเร็ว แต่หมดอายุตามเวลาและหายได้ตอน failover ได้ lock กับตั้งอายุต้องเป็นคำสั่งเดียว (เช่น Redis `SET key token NX PX ttl`)
 
 รายละเอียดทั้งหมดอยู่ใน [`six-rules/references/race-conditions.md`](six-rules/references/race-conditions.md)
 ซึ่ง agent จะเปิดอ่านเฉพาะตอนที่งานแตะ state ร่วม ไฟล์หลักจึงไม่ยาวเกินจำเป็น

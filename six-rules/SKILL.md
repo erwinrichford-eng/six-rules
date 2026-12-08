@@ -39,7 +39,7 @@ Gate สำหรับงานแก้โค้ดทุกชิ้น ท�
 2. **ไม่มี test แต่มี validation อื่น** — type-check, build, syntax check (`node --check`, `tsc --noEmit`, `python -m py_compile`), lint, schema/JSON/YAML validate, `docker build`
 3. **ไม่มีทั้งคู่** — เขียน scratch script รัน logic ด้วย input จริงหรือ mock ที่เหมือนของจริง แล้วเอา output มาเทียบกับที่คาด (วางไว้นอก repo เช่น temp/scratch directory)
 
-**ถ้างานแตะ state ที่หลาย request แก้ร่วมกันได้** ต้องมี **concurrent test** และ **duplicate/replay test** (และ **lock-loss test** ถ้ากันด้วย lock) รันซ้ำหลายรอบกับ DB จริง — วิธีเขียนอยู่ใน [references/race-conditions.md](references/race-conditions.md)
+**ถ้างานแตะ state ที่หลาย request แก้ร่วมกันได้** ต้องมี **concurrent test** และ **duplicate/replay test** (และ **lock-loss test** ถ้ากันด้วย lock) รันซ้ำหลายรอบกับ storage จริงหรือ instance ทดสอบ — ถ้ารันในเครื่องนี้ไม่ได้ ให้เขียน test / ขั้นตอนไว้และรายงานว่ายังไม่ได้รัน วิธีเขียนอยู่ใน [references/race-conditions.md](references/race-conditions.md)
 
 **ถ้าไม่มีทางรัน validation ได้เลย** ให้พูดตรง ๆ ว่าตรวจด้วยตาอย่างเดียว **ห้ามเคลมว่า verify แล้ว**
 
@@ -62,15 +62,15 @@ Gate สำหรับงานแก้โค้ดทุกชิ้น ท�
 - **ข้อมูลรั่ว** — error response ห้ามคาย stack trace, connection string, internal id, PII; log ห้ามมี credential/token
 - **Secret** — ห้าม hardcode key/password/token ลงโค้ด และเช็คว่าไม่มีอันไหนหลุดเข้า diff
 - **Race condition / ทำซ้ำ** — ทุกจุดที่ อ่าน → คำนวณ → เขียน state ร่วม ต้องตอบได้ว่า "ถ้า 2 request มาพร้อมกัน หรือ request เดิมมาซ้ำ จะเกิดอะไร" (race condition, lost update, duplicate processing, double spending) หลักที่ห้ามพลาด:
-  - **ด่านสุดท้ายต้องอยู่ใน DB เสมอ** — update แบบมีเงื่อนไข (`balance >= amt`, `status = 'pending'`) หรือ unique index — `$inc` / `balance - x` เปล่า ๆ ไม่กันยอดติดลบหรือ double spending
+  - **ด่านสุดท้ายต้องอยู่ที่แหล่งข้อมูลจริงเสมอ** (DB / ledger / service ปลายทาง) — เช็คและเขียนในคำสั่งเดียว เช่น update แบบมีเงื่อนไข (`balance >= amt`, `status = 'pending'`) หรือ unique key — ถ้ายอดห้ามติดลบ `$inc` / `balance - x` เปล่า ๆ ไม่พอ
   - **งานหลายขั้นต้องตามเก็บได้** — ล่มกลางทางแล้วต้องรู้ว่าค้างขั้นไหน และทำต่อหรือคืนได้โดยไม่เกิดผลซ้ำ (ใช้ status / field ที่ repo มีอยู่ ไม่ต้องตั้งชุดสถานะใหม่) หรือใช้ transaction ถ้า repo ใช้อยู่ — **ไม่บังคับ transaction** และถ้า repo ตั้งใจไม่ใช้ ห้ามเพิ่มเอง
-  - **lock เป็นแค่ด่านแรก** — หมดอายุตามเวลาและหายได้ ใช้ `SET NX PX` คำสั่งเดียว และอ่านสถานะใหม่หลังได้ lock
+  - **lock เป็นแค่ด่านแรก (ใช้หรือไม่ก็ได้)** — หมดอายุตามเวลาและหายได้ ได้ lock กับตั้งอายุต้องเป็นคำสั่งเดียว (เช่น Redis `SET NX PX`) และอ่านสถานะใหม่หลังได้ lock
   - กลไกครบ ตัวอย่าง SQL / Mongo / Redis และ pattern ที่ห้ามใช้: [references/race-conditions.md](references/race-conditions.md)
 - **Edge case** — null/undefined/empty, ค่าติดลบ, ตัวเลขล้น, timezone, input ที่ยาวผิดปกติ (concurrent write ดูหัวข้อ race condition ด้านบน)
 - **Placeholder** — กวาดหา `TODO`, `FIXME`, `XXX`, ค่า mock/hardcode ที่ลืมไว้
 - **Regression** — รัน validation จากข้อ 2 อีกรอบหลังแก้เสร็จ และไล่ดู **caller ทั้งหมด** ของทุกอย่างที่เปลี่ยน signature/behavior
 
-**ปิดข้อ 4 ได้เมื่อ:** ตอบได้ว่า input ทุกตัว validate ที่ไหน ใครมีสิทธิ์เรียก state ที่แก้พร้อมกันได้กันด้วยกลไกอะไร (ด่านสุดท้ายใน DB; งานหลายขั้นตามเก็บได้; lock ถ้ามี) test พร้อมกัน + ส่งซ้ำผ่าน และ regression ผ่าน
+**ปิดข้อ 4 ได้เมื่อ:** ตอบได้ว่า input ทุกตัว validate ที่ไหน ใครมีสิทธิ์เรียก state ที่แก้พร้อมกันได้กันด้วยกลไกอะไร (ด่านสุดท้ายที่แหล่งข้อมูลจริง; งานหลายขั้นตามเก็บได้; lock ถ้ามี) test พร้อมกัน + ส่งซ้ำผ่าน และ regression ผ่าน
 
 ## 5 — PR + self-review + verify
 
@@ -78,10 +78,10 @@ Gate สำหรับงานแก้โค้ดทุกชิ้น ท�
 - `git status` — เช็คว่าไม่มีไฟล์แปลกปลอมติดมา (scratch script, `.DS_Store`, log, `.env`)
 - **verify end-to-end จริง ๆ ไม่ใช่แค่ "โค้ดดูถูก"** — รันคำสั่งจากข้อ 2 แล้วเอา **output จริง** มาแสดง ถ้าพัง บอกว่าพังพร้อม output อย่ากลบ อย่าสรุปว่าผ่านทั้งที่ยังไม่ได้รัน
 - ทำตาม release convention ของ repo ถ้ามี (version bump, changelog entry, commit message format)
-- **Security review ก่อน deploy (บังคับ)** — ก่อน push ไป branch ที่ trigger deploy, ก่อนเปิด/merge PR หรือก่อนสั่ง deploy ต้องรัน security review บน diff ทั้งหมด: Claude Code ใช้ `/security-review`; Codex ใช้ `/review` แล้วสั่งให้เน้น security; เครื่องมืออื่นที่ไม่มีคำสั่งนี้ ให้ไล่ checklist ข้อ 4 ทั้งหมดบน diff อีกรอบ — finding ทุกข้อต้อง **แก้** หรือ **อธิบายว่าทำไมไม่ใช่ปัญหา** ห้ามปล่อยค้าง ถ้ายังไม่ได้รันหรือยังมี finding ค้าง ห้ามบอกว่าพร้อม deploy
+- **Security review ก่อน deploy (บังคับ)** — ก่อน merge หรือ push เข้า branch ที่ trigger deploy และก่อนสั่ง deploy ต้องรัน security review บน diff ทั้งหมด (ตอนเปิด PR / draft จะรันก่อนก็ได้ ไม่บังคับ): Claude Code ใช้ `/security-review`; Codex ใช้ `/review` แล้วสั่งให้เน้น security; เครื่องมืออื่นที่ไม่มีคำสั่งนี้ ให้ไล่ checklist ข้อ 4 ทั้งหมดบน diff อีกรอบ — finding ทุกข้อต้อง **แก้** หรือ **อธิบายว่าทำไมไม่ใช่ปัญหา** ห้ามปล่อยค้าง ถ้ายังไม่ได้รันหรือยังมี finding ค้าง ห้ามบอกว่าพร้อม merge / deploy
 - เตรียม commit message / PR draft ให้ **แต่อย่า commit หรือ push เองถ้าไม่ได้สั่ง** — เช็คด้วยว่าอยู่ branch ไหน และ push ไป branch นั้นจะ trigger deploy อะไรไหม
 
-**ปิดข้อ 5 ได้เมื่อ:** อ่าน diff เองครบแล้ว มี output จริงจากการ verify รัน security review แล้วไม่มี finding ค้าง และ commit/PR พร้อมรอคำสั่ง
+**ปิดข้อ 5 ได้เมื่อ:** อ่าน diff เองครบแล้ว มี output จริงจากการ verify (ถ้างานนี้จะ merge / deploy: รัน security review แล้วไม่มี finding ค้าง) และ commit/PR พร้อมรอคำสั่ง
 
 ## 6 — เอกสาร
 
@@ -108,7 +108,7 @@ Gate สำหรับงานแก้โค้ดทุกชิ้น ท�
 [x] 2 test/validation      — <คำสั่งที่รัน + ผล, รวม concurrent/replay test ถ้าแตะ state ร่วม>
 [x] 3 เขียน/refactor        — <ตาม pattern เดิม, dependency ใหม่: ไม่มี>
 [x] 4 debug + security     — <input validation, authz, race/idempotency กันด้วยอะไร, edge case, regression>
-[x] 5 self-review + verify — <อ่าน diff แล้ว, output จริง, /security-review: ผล + finding ที่แก้, commit พร้อม>
+[x] 5 self-review + verify — <อ่าน diff แล้ว, output จริง, /security-review: ผล + finding ที่แก้ (หรือ ยังไม่ถึงขั้น merge / deploy), commit พร้อม>
 [-] 6 เอกสาร               — ไม่ต้องแก้ เพราะ <เหตุผล>
 ```
 
