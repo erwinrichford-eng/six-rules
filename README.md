@@ -7,7 +7,7 @@ Skill สำหรับ coding agent (Claude Code, Codex, claude.ai, ChatGPT) �
 2. Test + validation — หา safety net ก่อนเขียน
 3. เขียน / refactor ตาม pattern เดิมของ repo
 4. Debug + security — injection, authorization, ข้อมูลรั่ว, secret, **race condition / idempotency**, edge case, regression
-5. Self-review + verify ด้วย output จริง
+5. Self-review + verify ด้วย output จริง + **security review ก่อน deploy** (`/security-review` ใน Claude Code)
 6. เอกสาร — เท่าที่ต้องมีจริง
 
 ตัว skill อยู่ที่ [`six-rules/SKILL.md`](six-rules/SKILL.md) ไฟล์เดียวใช้ได้ทั้ง Claude และ Codex
@@ -16,14 +16,21 @@ Skill สำหรับ coding agent (Claude Code, Codex, claude.ai, ChatGPT) �
 ## Race condition (ข้อ 2 + 4)
 
 งานที่แตะ state ที่หลาย request แก้พร้อมกันได้ (ยอดเงิน, stock, quota, counter, สถานะ order)
-ต้องมี **concurrent test** และ **duplicate/replay test** และต้องตอบได้ว่ากันด้วยกลไกอะไร:
+ต้องมี **concurrent test**, **duplicate/replay test** (และ **lock-loss test** ถ้ากันด้วย lock) และต้องตอบได้ว่ากันด้วยกลไกอะไร:
 
 | ปัญหา | ตัวอย่าง | กันด้วย |
 |---|---|---|
-| Race condition | ผลลัพธ์ขึ้นกับจังหวะที่แต่ละ request ทำงาน | atomic operation, transaction, locking |
+| Race condition | ผลลัพธ์ขึ้นกับจังหวะที่แต่ละ request ทำงาน | atomic operation แบบมีเงื่อนไข, lock เป็นด่านแรก |
 | Lost update | ทั้งสองอ่านยอด 100 หัก 30 กับ 20 แต่เหลือ 80 แทน 50 | atomic update, version check |
 | Duplicate processing | รายการเดิมถูกส่งซ้ำแล้วหักเงินซ้ำ | idempotency key + unique index |
 | Double spending | ยอดเดียวกันถูกใช้จ่ายได้หลายครั้ง | เช็คและหักใน operation เดียว, conditional state transition |
+
+กันเป็นชั้น ไม่ใช่เลือกอันเดียว:
+
+1. **Lock (เช่น Redis `SET key token NX PX ttl`)** — ด่านแรก ถูกและเร็ว แต่หมดอายุตามเวลาและหายได้ตอน failover
+2. **Update แบบมีเงื่อนไขใน DB** — ด่านสุดท้ายที่ต้องมีเสมอ ต่อให้ lock หลุดก็ทำซ้ำไม่ได้
+3. **Transaction หรือลำดับขั้นที่ตามเก็บได้** — transaction มีต้นทุน (ถือ lock นาน, conflict ต้อง retry)
+   ระบบที่ไม่ใช้ transaction ให้เรียง `pending → ทำรายการ → done` ให้ทุกขั้นทำซ้ำได้ และมีงาน reconcile
 
 ## ติดตั้ง
 
