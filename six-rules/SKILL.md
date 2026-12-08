@@ -39,7 +39,7 @@ Gate สำหรับงานแก้โค้ดทุกชิ้น ท�
 2. **ไม่มี test แต่มี validation อื่น** — type-check, build, syntax check (`node --check`, `tsc --noEmit`, `python -m py_compile`), lint, schema/JSON/YAML validate, `docker build`
 3. **ไม่มีทั้งคู่** — เขียน scratch script รัน logic ด้วย input จริงหรือ mock ที่เหมือนของจริง แล้วเอา output มาเทียบกับที่คาด (วางไว้นอก repo เช่น temp/scratch directory)
 
-**ถ้างานแตะ state ที่หลาย request แก้ร่วมกันได้** (ยอดเงิน/เครดิต/แต้ม, stock, quota, counter, สถานะ order/ถอนเงิน, การออก key/คูปอง) ต้องมี test 2 แบบนี้เพิ่มเสมอ:
+**ถ้างานแตะ state ที่หลาย request แก้ร่วมกันได้** (ยอดเงินใน wallet, แต้มสะสม, stock สินค้า, quota, counter, สถานะ order/คืนเงิน, การออก key/คูปอง) ต้องมี test 2 แบบนี้เพิ่มเสมอ:
 
 - **Concurrent test** — ยิงหลาย request **พร้อมกันจริง** (`Promise.all`, `xargs -P`, `hey`/`k6`/`ab`) ใส่ resource ตัวเดียวกัน แล้ว assert ผลสุดท้าย เช่น ยอด 100 หัก 30 กับ 20 พร้อมกันต้องเหลือ 50 ไม่ใช่ 70 หรือ 80 และถ้ายอดไม่พอ ต้องสำเร็จได้แค่เท่าที่ยอดรองรับ ห้ามติดลบ
 - **Duplicate / replay test** — ส่ง request เดิม (idempotency key / ref id เดียวกัน) ซ้ำทั้งแบบเรียงกันและแบบพร้อมกัน ต้องประมวลผลแค่ครั้งเดียว ครั้งที่ซ้ำต้องได้ผลลัพธ์เดิมกลับไป ไม่ใช่หักซ้ำ
