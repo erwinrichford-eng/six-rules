@@ -35,7 +35,7 @@ git clone https://github.com/erwinrichford-eng/six-rules.git ~/six-rules
 ```
 
 `install.sh` สร้าง symlink ไปที่ `~/.claude/skills/six-rules` (Claude Code) และ `~/.agents/skills/six-rules` (Codex)
-ถ้ามีโฟลเดอร์เดิมอยู่จะย้ายไปเป็น `six-rules.bak-<เวลา>` ก่อน ไม่ลบทิ้ง
+ถ้ามีโฟลเดอร์เดิมอยู่จะย้ายไปเก็บที่ `~/.six-rules-backup/<เวลา>/` ก่อน (นอกโฟลเดอร์ skills จะได้ไม่ถูกโหลดซ้ำ) ไม่ลบทิ้ง
 อัปเดตกฎทีหลังแค่ `git pull` ไม่ต้องติดตั้งใหม่
 
 ถ้าใช้ `CLAUDE_CONFIG_DIR` หรือ `CODEX_HOME` แบบอื่น ตั้ง env `CLAUDE_SKILLS_DIR` / `AGENTS_SKILLS_DIR` ก่อนรันได้
