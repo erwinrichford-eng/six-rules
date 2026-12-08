@@ -63,7 +63,7 @@ Gate สำหรับงานแก้โค้ดทุกชิ้น ท�
 - **Secret** — ห้าม hardcode key/password/token ลงโค้ด และเช็คว่าไม่มีอันไหนหลุดเข้า diff
 - **Race condition / ทำซ้ำ** — ทุกจุดที่ อ่าน → คำนวณ → เขียน state ร่วม ต้องตอบได้ว่า "ถ้า 2 request มาพร้อมกัน หรือ request เดิมมาซ้ำ จะเกิดอะไร" (race condition, lost update, duplicate processing, double spending) หลักที่ห้ามพลาด:
   - **ด่านสุดท้ายต้องอยู่ใน DB เสมอ** — update แบบมีเงื่อนไข (`balance >= amt`, `status = 'pending'`) หรือ unique index — `$inc` / `balance - x` เปล่า ๆ ไม่กันยอดติดลบหรือ double spending
-  - **งานหลายขั้นต้องตามเก็บได้** — `pending → done` + reconcile หรือ transaction ถ้า repo ใช้อยู่ **ไม่บังคับ transaction** และถ้า repo ตั้งใจไม่ใช้ ห้ามเพิ่มเอง
+  - **งานหลายขั้นต้องตามเก็บได้** — ล่มกลางทางแล้วต้องรู้ว่าค้างขั้นไหน และทำต่อหรือคืนได้โดยไม่เกิดผลซ้ำ (ใช้ status / field ที่ repo มีอยู่ ไม่ต้องตั้งชุดสถานะใหม่) หรือใช้ transaction ถ้า repo ใช้อยู่ — **ไม่บังคับ transaction** และถ้า repo ตั้งใจไม่ใช้ ห้ามเพิ่มเอง
   - **lock เป็นแค่ด่านแรก** — หมดอายุตามเวลาและหายได้ ใช้ `SET NX PX` คำสั่งเดียว และอ่านสถานะใหม่หลังได้ lock
   - กลไกครบ ตัวอย่าง SQL / Mongo / Redis และ pattern ที่ห้ามใช้: [references/race-conditions.md](references/race-conditions.md)
 - **Edge case** — null/undefined/empty, ค่าติดลบ, ตัวเลขล้น, timezone, input ที่ยาวผิดปกติ (concurrent write ดูหัวข้อ race condition ด้านบน)
