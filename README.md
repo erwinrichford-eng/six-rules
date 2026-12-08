@@ -27,10 +27,13 @@ Skill สำหรับ coding agent (Claude Code, Codex, claude.ai, ChatGPT) �
 
 กันเป็นชั้น ไม่ใช่เลือกอันเดียว:
 
-1. **Lock (เช่น Redis `SET key token NX PX ttl`)** — ด่านแรก ถูกและเร็ว แต่หมดอายุตามเวลาและหายได้ตอน failover
-2. **Update แบบมีเงื่อนไขใน DB** — ด่านสุดท้ายที่ต้องมีเสมอ ต่อให้ lock หลุดก็ทำซ้ำไม่ได้
-3. **Transaction หรือลำดับขั้นที่ตามเก็บได้** — transaction มีต้นทุน (ถือ lock นาน, conflict ต้อง retry)
-   ระบบที่ไม่ใช้ transaction ให้เรียง `pending → ทำรายการ → done` ให้ทุกขั้นทำซ้ำได้ และมีงาน reconcile
+1. **Update แบบมีเงื่อนไขใน DB — ต้องมีเสมอ** — ด่านสุดท้าย ต่อให้ด่านอื่นหลุดก็ทำซ้ำไม่ได้
+2. **งานหลายขั้นต้องตามเก็บได้** — เรียง `pending → ทำรายการ → done` ให้ทุกขั้นทำซ้ำได้ และมีงาน reconcile
+   **ไม่บังคับใช้ transaction** จะใช้หรือไม่ทำตาม repo (transaction มีต้นทุน: ถือ lock นาน, conflict ต้อง retry)
+3. **Lock (เช่น Redis `SET key token NX PX ttl`) — ใช้หรือไม่ก็ได้** — ด่านแรก ถูกและเร็ว แต่หมดอายุตามเวลาและหายได้ตอน failover
+
+รายละเอียดทั้งหมดอยู่ใน [`six-rules/references/race-conditions.md`](six-rules/references/race-conditions.md)
+ซึ่ง agent จะเปิดอ่านเฉพาะตอนที่งานแตะ state ร่วม ไฟล์หลักจึงไม่ยาวเกินจำเป็น
 
 ## ติดตั้ง
 
@@ -46,6 +49,13 @@ git clone https://github.com/erwinrichford-eng/six-rules.git ~/six-rules
 อัปเดตกฎทีหลังแค่ `git pull` ไม่ต้องติดตั้งใหม่
 
 ถ้าใช้ `CLAUDE_CONFIG_DIR` หรือ `CODEX_HOME` แบบอื่น ตั้ง env `CLAUDE_SKILLS_DIR` / `AGENTS_SKILLS_DIR` ก่อนรันได้
+
+**แนะนำ:** agent จะเลือกเปิด skill เองจากคำอธิบาย งานเล็ก ๆ อาจถูกข้าม ถ้าอยากให้ใช้ทุกครั้ง
+เพิ่มบรรทัดนี้ใน `~/.claude/CLAUDE.md` (Claude Code) และ `~/.codex/AGENTS.md` (Codex):
+
+```markdown
+- งานที่เขียน / แก้ / refactor / review โค้ดทุกชิ้น ต้องใช้ skill `six-rules` (กฎ 6 ข้อ) ตั้งแต่ก่อนแตะโค้ด และปิดงานด้วย checklist ของมันเสมอ
+```
 
 ### claude.ai
 
